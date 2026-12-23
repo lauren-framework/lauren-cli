@@ -1,0 +1,29 @@
+# lauren-cli
+
+> Command-line tools for the Lauren web framework: scaffold, run, inspect and check applications.
+
+Install with `uv tool install lauren-cli`. Commands run in the project's own environment. `lauren new my-api`
+creates a project, `lauren dev` serves it, `lauren g resource user` adds a CRUD resource, and `lauren check`
+validates it without starting it.
+
+## Docs
+
+- [Getting started](docs/getting-started.md): install, create and run a project
+- [lauren new](docs/usage/new.md): templates and generated structure
+- [lauren dev](docs/usage/dev.md) and [lauren run](docs/usage/run.md): servers, Docker
+- [lauren generate](docs/usage/generate.md): every generator and its files
+- [Inspecting applications](docs/usage/inspection.md): routes, graph, check, OpenAPI, manifest diff
+- [Developer utilities](docs/usage/utilities.md): test, lint, typecheck, build, info, update
+- [Configuration](docs/usage/config.md): `[tool.lauren]`
+
+## Repository
+
+- [README.md](README.md): overview and command table
+- [AGENTS.md](AGENTS.md): rules for changing this repository
+- [CONTRIBUTING.md](CONTRIBUTING.md): setup, sessions, releases
+- [CHANGELOG.md](CHANGELOG.md): what changed
+- [skills/README.md](skills/README.md): the skill for using the CLI
+
+## Optional
+
+- [llms-full.txt](llms-full.txt): all the documentation in one file

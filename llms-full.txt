@@ -1,0 +1,571 @@
+# lauren-cli: full documentation
+
+Generated from `docs/` by `scripts/build_llms_full.py`. Contributors: see `AGENTS.md`; `uv run nox` runs every check.
+
+# Getting Started
+
+## Installation
+
+The recommended way to install the CLI as a global tool is with `uv`:
+
+```bash
+uv tool install lauren-cli
+```
+
+Or with pip:
+
+```bash
+pip install lauren-cli
+```
+
+The CLI does not have to be installed in your project. Commands such as `lauren dev` and `lauren check`
+run in the project's own environment: `.venv` in the current directory, or the activated one.
+
+Verify the installation:
+
+```bash
+lauren --version
+# lauren-cli 0.1.0
+```
+
+## Creating Your First Project
+
+```bash
+lauren new my-api
+```
+
+You'll see the project being scaffolded:
+
+```
+✔  src/my_api/__init__.py
+✔  src/my_api/app_module.py
+✔  src/my_api/health/health_controller.py
+...
+✔ Created project my-api in 1.2s
+
+Next steps:
+  1. cd my-api
+  2. lauren dev
+  3. Visit http://localhost:8000/api/health/
+```
+
+### Template Options
+
+Choose between two templates:
+
+| Template | Description |
+|---|---|
+| `minimal` (default) | Single module + health check, minimal dependencies |
+| `full` | CORS, request logging, response timing and a bearer-token guard |
+
+```bash
+lauren new my-api --template full
+```
+
+## Running the Dev Server
+
+```bash
+cd my-api
+lauren dev
+```
+
+The server starts at `http://127.0.0.1:8000` with hot-reloading enabled.
+
+## Generating Code
+
+```bash
+# Generate a full CRUD resource
+lauren generate resource users
+
+# Short alias
+lauren g resource users
+
+# Only the files, no test spec
+lauren g resource users --no-spec
+```
+
+## Environment Info
+
+```bash
+lauren info
+```
+
+Prints a table of installed package versions — useful for bug reports.
+
+# `lauren new`
+
+Scaffold a new Lauren project.
+
+## Usage
+
+```bash
+lauren new [PROJECT_NAME] [OPTIONS]
+```
+
+## Arguments
+
+| Argument | Description |
+|---|---|
+| `PROJECT_NAME` | Directory name for the new project: letters, digits, `-` and `_`. Prompted interactively if omitted. |
+
+## Options
+
+| Flag | Default | Description |
+|---|---|---|
+| `--template`, `-t` | `minimal` | Project template: `minimal` or `full` |
+| `--package-manager`, `-p` | auto-detected | `uv` or `pip` |
+| `--skip-install` | False | Skip dependency installation |
+| `--no-git` | False | Skip `git init` |
+| `--verbose`, `-v` | False | Print debug output |
+
+## Examples
+
+```bash
+# Minimal project with auto-detected package manager
+lauren new my-api
+
+# Full template, skip dependency install for CI
+lauren new my-api --template full --skip-install --no-git
+
+# Specify package manager
+lauren new my-api --package-manager pip
+```
+
+## Generated Structure (minimal)
+
+```
+my-api/
+├── src/
+│   └── my_api/
+│       ├── __init__.py
+│       ├── app_module.py
+│       ├── health/
+│       │   ├── __init__.py
+│       │   ├── health_module.py
+│       │   └── health_controller.py
+│       └── main.py
+├── tests/
+│   ├── __init__.py
+│   ├── conftest.py
+│   └── test_health.py
+├── .env.example
+├── .gitignore
+├── pyproject.toml
+└── README.md
+```
+
+## Generated Structure (full)
+
+Includes everything in `minimal` plus:
+
+```
+src/my_api/
+├── middlewares/
+│   ├── cors_middleware.py
+│   └── logging_middleware.py
+├── interceptors/
+│   └── timing_interceptor.py
+└── auth/
+    ├── auth_module.py
+    └── auth_guard.py
+tests/test_app.py
+```
+
+The middlewares and the interceptor are active. `AuthGuard` is ready but not attached: put
+`@use_guards(AuthGuard)` on a controller or route. It accepts one bearer token, `API_TOKEN` from the
+environment, and refuses every request while that is empty. `ALLOWED_ORIGINS` lists the websites that
+may call the API from a browser.
+
+# `lauren dev`
+
+Start a hot-reloading development server.
+
+## Usage
+
+```bash
+lauren dev [APP] [OPTIONS]
+```
+
+## Arguments
+
+| Argument | Description |
+|---|---|
+| `APP` | ASGI app import string (e.g. `src.my_api.main:app`). Auto-detected when omitted. |
+
+## Options
+
+| Flag | Default | Description |
+|---|---|---|
+| `--host`, `-H` | `127.0.0.1` | Host to bind |
+| `--port`, `-p` | `$PORT` or `8000` | Port to bind |
+| `--reload/--no-reload` | `--reload` | Enable/disable hot-reloading |
+| `--reload-dir` | auto | Additional directories to watch (repeatable) |
+| `--env-file` | `.env` | Path to a `.env` file |
+| `--no-color` | False | Disable ANSI colour codes |
+| `--quiet`, `-q` | False | Suppress banner; show only warnings |
+| `--verbose`, `-v` | False | Print debug output |
+
+## Auto-Detection
+
+When no `APP` is provided, the CLI searches for `app = LaurenFactory.create(...)` in:
+
+1. `main.py`
+2. `src/*/main.py`
+3. `app/main.py`
+4. `src/main.py`
+
+## Examples
+
+```bash
+# Auto-detect the app and start with defaults
+lauren dev
+
+# Explicit app, custom port
+lauren dev src.my_api.main:app --port 9000
+
+# Disable reload (useful for profiling)
+lauren dev --no-reload
+
+# Load a custom .env file
+lauren dev --env-file .env.local
+```
+
+## Port Conflict Detection
+
+If the chosen port is already in use, the CLI prints a helpful error before
+attempting to start uvicorn:
+
+```
+✘  Error: Port 8000 is already in use.
+   Cause: Another process is listening on 127.0.0.1:8000.
+   Fix:   Try: lauren dev --port 8001
+```
+
+# `lauren run`
+
+Start a production-grade uvicorn server.
+
+## Usage
+
+```bash
+lauren run [APP] [OPTIONS]
+```
+
+## Options
+
+| Flag | Default | Description |
+|---|---|---|
+| `--host`, `-H` | `0.0.0.0` | Host to bind |
+| `--port`, `-p` | `$PORT` or `8000` | Port to bind |
+| `--workers`, `-w` | `1` | Number of worker processes |
+| `--ssl-keyfile` | — | SSL private key file path |
+| `--ssl-certfile` | — | SSL certificate file path |
+| `--factory` | False | Treat the app string as a factory callable |
+| `--no-env` | False | Skip `.env` file loading |
+| `--env-file` | `.env` | Path to a `.env` file |
+
+## Examples
+
+```bash
+# Basic production start
+lauren run
+
+# Several worker processes
+lauren run --workers 4
+
+# HTTPS termination
+lauren run --ssl-keyfile server.key --ssl-certfile server.crt
+
+# Factory pattern
+lauren run src.my_api.main:create_app --factory
+```
+
+## Dockerfile Example
+
+```dockerfile
+FROM python:3.12-slim
+WORKDIR /app
+COPY . .
+RUN pip install . lauren-cli
+CMD ["lauren", "run"]
+```
+
+The server replaces the CLI process, so it receives the `SIGTERM` of `docker stop` itself and finishes
+open requests before it exits.
+
+# `lauren generate`
+
+Generate Lauren building blocks. Alias: `lauren g`.
+
+## Usage
+
+```bash
+lauren generate <TYPE> <NAME> [OPTIONS]
+lauren g <TYPE> <NAME> [OPTIONS]
+```
+
+## Supported Types
+
+| Type | Description |
+|---|---|
+| `module` | Module with `@module()` decorator |
+| `controller` | Controller with stub CRUD routes |
+| `service` | Injectable singleton service |
+| `guard` | Guard skeleton with `can_activate` |
+| `interceptor` | Interceptor with `intercept` method |
+| `middleware` | Middleware with `dispatch` method |
+| `extractor` | Custom extractor skeleton |
+| `dto` | Pydantic DTO schemas |
+| `exception-filter` | Exception filter with `handle` method |
+| `resource` | Full CRUD resource (module + controller + service + DTOs) |
+| `websocket` | WebSocket gateway skeleton |
+
+## Common Flags
+
+| Flag | Description |
+|---|---|
+| `--dry-run` | Print files without writing them |
+| `--flat` | Skip subdirectory creation |
+| `--no-spec` | Skip test file generation |
+| `--force` | Overwrite existing files (prompts for confirmation) |
+| `--force --yes` | Overwrite without prompting (CI mode) |
+| `--path <dir>` | Override the target directory |
+| `--source-root <dir>` | Override the source root (default: `src`) |
+
+## Examples
+
+```bash
+# Generate a module
+lauren g module auth
+
+# Generate a full CRUD resource
+lauren g resource users
+
+# Dry-run to preview output
+lauren g controller product --dry-run
+
+# Flat layout (no subdirectory)
+lauren g service auth --flat --no-spec
+
+# Force overwrite
+lauren g module auth --force --yes
+```
+
+## Connecting the Generated Code
+
+Generators never edit existing files. The command prints what is left to do, for example to add
+`UsersModule` to `imports=` of your `AppModule`. Until then a new route is not served; `lauren routes`
+shows what is.
+
+## Name Normalisation
+
+The `<NAME>` argument is normalised automatically. It must start with a letter and may contain letters,
+digits, `-` and `_`:
+
+| Input | snake_case | PascalCase |
+|---|---|---|
+| `user` | `user` | `User` |
+| `UserService` | `user` | `User` |
+| `user-service` | `user` | `User` |
+| `my-great-module` | `my_great` | `MyGreat` |
+
+## Generated File Locations
+
+| Type | Location |
+|---|---|
+| module | `src/<pkg>/<name>/<name>_module.py` |
+| controller | `src/<pkg>/<name>/<name>_controller.py` |
+| service | `src/<pkg>/<name>/<name>_service.py` |
+| middleware | `src/<pkg>/middlewares/<name>_middleware.py` |
+| extractor | `src/<pkg>/extractors/<name>_extractor.py` |
+| exception-filter | `src/<pkg>/filters/<name>_filter.py` |
+
+# Inspecting applications
+
+These commands use the framework's compiled `AppManifest`; install a Lauren
+version that exports `lauren.reflect.describe_app`. They compile declarations
+but **never start lifecycle hooks**, hosted services or an HTTP server.
+Module-level side effects still run when Python imports your application.
+
+## Routes and graphs
+
+```bash
+lauren routes app.main:app
+lauren routes --json --method POST --path /admin app.main:app
+lauren routes --with-chain app.main:app
+lauren graph --format mermaid app.main:app
+lauren graph --format dot --providers app.main:app
+lauren graph --format json --focus UsersModule app.main:app
+```
+
+The target can be an app, module class or zero-argument factory. If omitted,
+`[tool.lauren].app` / `lauren.toml` is consulted before auto-detection.
+`routes` includes HTTP and WebSocket gateways, effective guards and their
+owning module. Use `--module` to narrow the table or `--tree` for path-oriented
+plain output. Graph output can contain module imports, provider dependencies
+or both; `--focus` keeps a matching symbol and its neighbours.
+
+## Validate in CI
+
+```bash
+lauren check app.main:app
+lauren check --format json app.main:app
+lauren check --format github app.main:app
+lauren check --strict --unguarded-mutations app.main:app
+lauren doctor app.main:app
+```
+
+`check` exits **0** when compilation succeeds, **1** on a startup validation
+error, **2** for a bad target/import, or **3** when `--strict` finds advisories.
+Graph-aware errors include help, source locations and stable documentation
+links. GitHub format emits escaped workflow annotations suitable for Actions.
+
+Advisories never change `LaurenFactory.create` behavior:
+
+| ID | Advisory |
+|---|---|
+| W001 | Insecure session cookie outside development/test |
+| W002 | Interactive docs exposed in a production profile |
+| W003 | Unguarded mutation route (only with `--unguarded-mutations`) |
+| W004 | Debug pages enabled outside development/test |
+| W005 | Request-scoped controller with many constructor dependencies |
+
+## OpenAPI and manifest snapshots
+
+```bash
+lauren openapi export --out openapi.json app.main:app
+lauren openapi export --yaml --out openapi.yaml app.main:app
+lauren manifest --out before.json app.main:app
+lauren manifest --target app.main:app --json
+lauren manifest diff before.json after.json --fail-on breaking
+```
+
+YAML output requires optional `PyYAML`; JSON requires no extra package.
+Manifests contain metadata **keys**, not values or signing secrets. Review
+snapshots before publishing them: application class names, route names and
+policy chains can reveal internal architecture.
+
+`manifest diff` classifies removed routes/methods, removed guards, new required
+parameters, parameter type/source changes, removed module exports and narrower
+provider scopes as breaking changes. Additions are listed separately. A schema
+version mismatch exits 2; `--fail-on breaking` exits 1 when a breaking change is
+found. This is a framework-contract comparison, not a replacement for an
+OpenAPI compatibility tool or a security review.
+
+When host routing is enabled, manifests and route JSON retain `host` separately
+from `path`. Diffs identify a route by method, path **and host**, so a public
+route on another host cannot hide a removed guard on an administrative route.
+
+# Developer Utilities
+
+## `lauren test`
+
+Run the project's pytest suite with the correct `PYTHONPATH`.
+
+```bash
+lauren test
+lauren test --coverage
+lauren test -- -k auth -x   # pass extra args to pytest
+```
+
+Automatically adds `src/` to `PYTHONPATH` so package imports resolve.  Loads `.env.test` if it exists.
+
+## `lauren lint`
+
+Lint and format the project with ruff, using the rules in its own configuration.
+
+```bash
+lauren lint          # check only
+lauren lint --fix    # auto-fix and format in-place
+```
+
+## `lauren typecheck`
+
+Run static type checking.
+
+```bash
+lauren typecheck          # auto-detect mypy or pyright
+lauren typecheck --mypy   # force mypy
+lauren typecheck --pyright # force pyright
+```
+
+## `lauren build`
+
+Build the project as a distributable wheel and sdist.
+
+```bash
+lauren build          # both wheel + sdist
+lauren build --wheel  # wheel only
+lauren build --sdist  # sdist only
+```
+
+Artifacts are placed in `dist/` with file sizes and SHA-256 checksums printed.
+
+## `lauren info`
+
+Show environment information useful for bug reports.
+
+```bash
+lauren info
+lauren info --json   # machine-readable output
+```
+
+## `lauren update`
+
+Self-update to the latest PyPI release.
+
+```bash
+lauren update
+lauren update --yes     # skip confirmation
+lauren update --dry-run # show the installed version only
+```
+
+# Configuration
+
+## `[tool.lauren]` in `pyproject.toml`
+
+Set project-wide defaults so you don't have to repeat flags on every command.
+
+```toml
+[tool.lauren]
+app         = "src.my_api.main:app"  # default for lauren dev / lauren run
+host        = "127.0.0.1"
+port        = 8000
+env_file    = ".env"
+spec        = true                   # generate test files by default
+flat        = false                  # create subdirectories by default
+source_root = "src"                  # where generators write files
+```
+
+## `lauren.toml` (standalone)
+
+Alternatively, create a `lauren.toml` at the project root:
+
+```toml
+[lauren]
+app = "src.my_api.main:app"
+port = 9000
+```
+
+`lauren.toml` is checked first; `pyproject.toml` is used as a fallback.
+
+## Priority Order
+
+1. CLI flags (highest priority)
+2. `lauren.toml` / `[tool.lauren]`
+3. Environment variables (`$PORT`, `$NO_COLOR`, …)
+4. Built-in defaults (lowest priority)
+
+## Supported Keys
+
+| Key | Type | Description |
+|---|---|---|
+| `app` | string | Default ASGI app import string |
+| `host` | string | Default bind host |
+| `port` | integer | Default bind port |
+| `env_file` | string | Path to `.env` file (default: `.env`) |
+| `spec` | boolean | Generate test files for `generate` commands (default: `true`) |
+| `flat` | boolean | Skip subdirectory creation in generators (default: `false`) |
+| `source_root` | string | Source root directory for generators (default: `src`) |
+
+Unknown keys in `[tool.lauren]` produce a warning but do not fail the command.
