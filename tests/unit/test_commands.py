@@ -6,6 +6,7 @@ network I/O, using monkeypatching and mocking.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -19,6 +20,11 @@ from lauren_cli.main import app
 runner = CliRunner()
 
 
+def _plain(text: str) -> str:
+    """Drop colour codes: Typer forces them on in GitHub Actions, inside option names too."""
+    return re.sub(r"\x1b\[[0-9;]*m", "", text)
+
+
 class TestHelpFlags:
     def test_root_help(self) -> None:
         result = runner.invoke(app, ["--help"])
@@ -28,17 +34,17 @@ class TestHelpFlags:
     def test_new_help(self) -> None:
         result = runner.invoke(app, ["new", "--help"])
         assert result.exit_code == 0
-        assert "--template" in result.output
+        assert "--template" in _plain(result.output)
 
     def test_dev_help(self) -> None:
         result = runner.invoke(app, ["dev", "--help"])
         assert result.exit_code == 0
-        assert "--host" in result.output
+        assert "--host" in _plain(result.output)
 
     def test_run_help(self) -> None:
         result = runner.invoke(app, ["run", "--help"])
         assert result.exit_code == 0
-        assert "--workers" in result.output
+        assert "--workers" in _plain(result.output)
 
     def test_generate_help(self) -> None:
         result = runner.invoke(app, ["generate", "--help"])
